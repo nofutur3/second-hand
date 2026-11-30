@@ -26,7 +26,9 @@ RUN npm run build
 # dependencies into .output, so the runtime image needs nothing but
 # Node itself and that directory - no node_modules, no package manager,
 # no shell.
-FROM gcr.io/distroless/nodejs22-debian13 AS production
+# Digest-pinned so a rebuild is reproducible; refreshed by the weekly
+# security run (2026-11-30: libzstd1 1.5.7+dfsg-1+deb13u1, CVE-2026-124851).
+FROM gcr.io/distroless/nodejs22-debian13@sha256:ac59d472876898dec74a0299bda277f68805a6db49236f46157ed2c330b2db34 AS production
 WORKDIR /app
 COPY --from=build /app/.output ./.output
 ENV HOST=0.0.0.0
