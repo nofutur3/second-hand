@@ -27,8 +27,9 @@ RUN npm run build
 # Node itself and that directory - no node_modules, no package manager,
 # no shell.
 # Digest-pinned so a rebuild is reproducible; refreshed by the weekly
-# security run (2026-11-30: libzstd1 1.5.7+dfsg-1+deb13u1, CVE-2026-124851).
-FROM gcr.io/distroless/nodejs22-debian13@sha256:ac59d472876898dec74a0299bda277f68805a6db49236f46157ed2c330b2db34 AS production
+# security run (2026-11-30: libzstd1, CVE-2026-124851; 2026-12-07: libssl3t64
+# 3.5.10-1~deb13u1, CVE-2026-107494 / CVE-2026-124709).
+FROM gcr.io/distroless/nodejs22-debian13@sha256:1a4f58226876001beb4167cae60dd69cc8b0517d75f5459ca2072269f54fd3b2 AS production
 WORKDIR /app
 COPY --from=build /app/.output ./.output
 ENV HOST=0.0.0.0
