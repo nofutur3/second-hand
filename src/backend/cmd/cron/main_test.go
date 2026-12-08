@@ -60,6 +60,9 @@ func (f *fakeRepo) UpdateProduct(ctx context.Context, product *domain2.Product) 
 func (f *fakeRepo) GetProductByURL(ctx context.Context, url string) (*domain2.Product, error) {
 	return nil, nil
 }
+func (f *fakeRepo) GetActiveProductsBySearchID(ctx context.Context, searchID int64) ([]domain2.Product, error) {
+	return f.GetProductsBySearchID(ctx, searchID)
+}
 func (f *fakeRepo) GetProductsBySearchIDWithStatus(ctx context.Context, searchID int64) ([]database2.ProductWithStatus, error) {
 	return nil, nil
 }

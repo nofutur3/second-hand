@@ -221,6 +221,10 @@ func (f *fakeRepository) GetProductsBySearchID(ctx context.Context, searchID int
 	return out, nil
 }
 
+func (f *fakeRepository) GetActiveProductsBySearchID(ctx context.Context, searchID int64) ([]domain.Product, error) {
+	return f.GetProductsBySearchID(ctx, searchID)
+}
+
 func (f *fakeRepository) GetProductsBySearchIDWithStatus(ctx context.Context, searchID int64) ([]database2.ProductWithStatus, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

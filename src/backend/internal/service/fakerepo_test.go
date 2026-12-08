@@ -184,6 +184,24 @@ func (f *fakeRepo) GetProductsBySearchID(ctx context.Context, searchID int64) ([
 	return products, nil
 }
 
+func (f *fakeRepo) GetActiveProductsBySearchID(ctx context.Context, searchID int64) ([]domain2.Product, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.getProductsBySearchIDErr != nil {
+		return nil, f.getProductsBySearchIDErr
+	}
+
+	var products []domain2.Product
+	for productID := range f.links[searchID] {
+		if f.inactiveIDs[searchID][productID] {
+			continue
+		}
+		products = append(products, *f.products[productID])
+	}
+	return products, nil
+}
+
 func (f *fakeRepo) LinkProductToSearch(ctx context.Context, searchID, productID int64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -106,7 +106,7 @@ func (s *DiffService) GetDiffForAllSearches(ctx context.Context, searchService *
 
 		// Snapshot state before the scrape below links newly-found
 		// products into these same rows (see GenerateDiff's comment).
-		previousProducts, err := s.repo.GetProductsBySearchID(ctx, search.ID)
+		previousProducts, err := s.repo.GetActiveProductsBySearchID(ctx, search.ID)
 		if err != nil {
 			fmt.Printf("Failed to get previous products for '%s': %v\n", search.Keyword, err)
 			continue
