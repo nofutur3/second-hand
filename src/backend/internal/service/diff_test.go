@@ -177,3 +177,53 @@ func TestGetDiffForAllSearches(t *testing.T) {
 		t.Fatalf("repo has %d products, want 1 (shared across both searches)", len(repo.products))
 	}
 }
+
+// A product reported as removed is flagged inactive, so the next run's
+// "previous" state (GetActiveProductsBySearchID) no longer contains it and it
+// isn't reported as removed again on every cron run.
+func TestGenerateDiff_RemovedReportedOnce(t *testing.T) {
+	repo := newFakeRepo()
+	ctx := context.Background()
+
+	search, err := repo.CreateSearch(ctx, "thinkcentre")
+	if err != nil {
+		t.Fatalf("seed CreateSearch: %v", err)
+	}
+	kept := &domain2.Product{URL: "https://shop/kept", Price: 100}
+	gone := &domain2.Product{URL: "https://shop/gone", Price: 100}
+	for _, p := range []*domain2.Product{kept, gone} {
+		if err := repo.CreateProduct(ctx, p); err != nil {
+			t.Fatalf("seed CreateProduct: %v", err)
+		}
+		if err := repo.LinkProductToSearch(ctx, search.ID, p.ID); err != nil {
+			t.Fatalf("seed LinkProductToSearch: %v", err)
+		}
+	}
+	current := []domain2.Product{{ID: kept.ID, URL: kept.URL, Price: 100}}
+	svc := NewDiffService(repo)
+
+	for run, wantRemoved := range []int{1, 0} {
+		previous, err := repo.GetActiveProductsBySearchID(ctx, search.ID)
+		if err != nil {
+			t.Fatalf("run %d: GetActiveProductsBySearchID: %v", run, err)
+		}
+		diffs, err := svc.GenerateDiff(ctx, search.ID, previous, current)
+		if err != nil {
+			t.Fatalf("run %d: GenerateDiff: %v", run, err)
+		}
+		removed := 0
+		for _, d := range diffs {
+			if d.DiffType == domain2.DiffTypeRemoved {
+				removed++
+			}
+		}
+		if removed != wantRemoved {
+			t.Fatalf("run %d: got %d removed diffs, want %d", run, removed, wantRemoved)
+		}
+	}
+
+	all, err := repo.GetProductsBySearchID(ctx, search.ID)
+	if err != nil || len(all) != 2 {
+		t.Fatalf("GetProductsBySearchID = %d products (err %v), want 2 (history kept)", len(all), err)
+	}
+}

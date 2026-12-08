@@ -338,19 +338,31 @@ func (r *PostgresRepository) GetProductByURL(ctx context.Context, url string) (*
 	return product, nil
 }
 
-// GetProductsBySearchID retrieves products for a specific search
+// GetProductsBySearchID retrieves every product ever linked to a search,
+// including ones since flagged inactive.
 func (r *PostgresRepository) GetProductsBySearchID(ctx context.Context, searchID int64) ([]domain.Product, error) {
+	return r.queryProductsBySearchID(ctx, searchID, false)
+}
+
+// GetActiveProductsBySearchID retrieves only the products still flagged
+// active for a search. The cron diff uses this as its "previous" state, so
+// delisted products are reported as removed once instead of on every run.
+func (r *PostgresRepository) GetActiveProductsBySearchID(ctx context.Context, searchID int64) ([]domain.Product, error) {
+	return r.queryProductsBySearchID(ctx, searchID, true)
+}
+
+func (r *PostgresRepository) queryProductsBySearchID(ctx context.Context, searchID int64, activeOnly bool) ([]domain.Product, error) {
 	query := `
 		SELECT p.id, p.shop_source, p.title, p.description, p.price, p.currency, p.auction_type,
 			p.ending_time, p.condition, p.url, p.image_url, p.location, p.seller_name,
 			p.shipping_cost, p.bid_count, p.created_at, p.updated_at
 		FROM products p
 		INNER JOIN search_products sp ON p.id = sp.product_id
-		WHERE sp.search_id = $1
+		WHERE sp.search_id = $1 AND (NOT $2 OR sp.is_active)
 		ORDER BY p.created_at DESC
 	`
 
-	rows, err := r.pool.Query(ctx, query, searchID)
+	rows, err := r.pool.Query(ctx, query, searchID, activeOnly)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get products: %w", err)
 	}

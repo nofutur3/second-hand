@@ -22,6 +22,7 @@ type Repository interface {
 	UpdateProduct(ctx context.Context, product *domain.Product) error
 	GetProductByURL(ctx context.Context, url string) (*domain.Product, error)
 	GetProductsBySearchID(ctx context.Context, searchID int64) ([]domain.Product, error)
+	GetActiveProductsBySearchID(ctx context.Context, searchID int64) ([]domain.Product, error)
 	GetProductsBySearchIDWithStatus(ctx context.Context, searchID int64) ([]ProductWithStatus, error)
 
 	// Search-Product relationship

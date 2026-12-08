@@ -434,3 +434,42 @@ func findCount(counts []SearchWithCount, searchID int64) int {
 	}
 	return -1
 }
+
+func TestPostgresRepository_GetActiveProductsBySearchID(t *testing.T) {
+	repo := setupTestRepo(t)
+	ctx := context.Background()
+
+	search, err := repo.CreateSearch(ctx, uniqueName("keyword"))
+	if err != nil {
+		t.Fatalf("CreateSearch: %v", err)
+	}
+	active := testProduct(uniqueName("https://example.com/active"))
+	delisted := testProduct(uniqueName("https://example.com/delisted"))
+	for _, p := range []*domain.Product{active, delisted} {
+		if err := repo.CreateProduct(ctx, p); err != nil {
+			t.Fatalf("CreateProduct: %v", err)
+		}
+		if err := repo.LinkProductToSearch(ctx, search.ID, p.ID); err != nil {
+			t.Fatalf("LinkProductToSearch: %v", err)
+		}
+	}
+	if err := repo.MarkProductsInactive(ctx, search.ID, []int64{delisted.ID}); err != nil {
+		t.Fatalf("MarkProductsInactive: %v", err)
+	}
+
+	got, err := repo.GetActiveProductsBySearchID(ctx, search.ID)
+	if err != nil {
+		t.Fatalf("GetActiveProductsBySearchID: %v", err)
+	}
+	if len(got) != 1 || got[0].ID != active.ID {
+		t.Fatalf("GetActiveProductsBySearchID = %+v, want only product %d", got, active.ID)
+	}
+
+	all, err := repo.GetProductsBySearchID(ctx, search.ID)
+	if err != nil {
+		t.Fatalf("GetProductsBySearchID: %v", err)
+	}
+	if len(all) != 2 {
+		t.Fatalf("GetProductsBySearchID returned %d products, want 2 (inactive included)", len(all))
+	}
+}

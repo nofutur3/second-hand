@@ -32,6 +32,9 @@ type Repository interface {
 	UpdateProduct(ctx context.Context, product *Product) error
 	GetProductByURL(ctx context.Context, url string) (*Product, error)
 	GetProductsBySearchID(ctx context.Context, searchID int64) ([]Product, error)
+	// GetActiveProductsBySearchID is GetProductsBySearchID minus products
+	// already flagged inactive (delisted) for this search.
+	GetActiveProductsBySearchID(ctx context.Context, searchID int64) ([]Product, error)
 
 	// SearchProduct operations
 	LinkProductToSearch(ctx context.Context, searchID, productID int64) error
