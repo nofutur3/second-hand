@@ -200,7 +200,7 @@ func notifyGoodOffers(
 			continue
 		}
 
-		var storedProducts []domain2.Product
+		var storedProducts []database2.ProductWithStatus
 		for _, diff := range diffs {
 			if diff.Product.ShopSource != "ebay.com" {
 				continue
@@ -211,18 +211,27 @@ func notifyGoodOffers(
 
 			if storedProducts == nil {
 				var err error
-				storedProducts, err = repo.GetProductsBySearchID(ctx, search.ID)
+				storedProducts, err = repo.GetProductsBySearchIDWithStatus(ctx, search.ID)
 				if err != nil {
 					log.Printf("Good-offer check: failed to fetch prior products for '%s': %v\n", keyword, err)
 					break
 				}
 			}
 
+			// Notify once per listing: eBay prices are converted to CZK on
+			// every run, so exchange-rate wobble alone produces a stream of
+			// tiny "price down" diffs for the same item.
+			alreadyNotified := false
 			var priorPrices []float64
 			for _, p := range storedProducts {
-				if p.URL != diff.Product.URL {
-					priorPrices = append(priorPrices, service2.PerUnitCost(p))
+				if p.URL == diff.Product.URL {
+					alreadyNotified = p.IsGoodOffer
+					continue
 				}
+				priorPrices = append(priorPrices, service2.PerUnitCost(p.Product))
+			}
+			if alreadyNotified {
+				continue
 			}
 
 			if !service2.EvaluateGoodOffer(search, diff.Product, priorPrices) {
