@@ -15,11 +15,11 @@ import (
 )
 
 // fakeRepo implements database2.Repository. notifyGoodOffers only ever
-// calls GetProductsBySearchID and SetGoodOffer; every other method is an
-// unused stub.
+// calls GetProductsBySearchIDWithStatus and SetGoodOffer; every other method
+// is an unused stub.
 type fakeRepo struct {
 	mu               sync.Mutex
-	productsBySearch map[int64][]domain2.Product
+	productsBySearch map[int64][]database2.ProductWithStatus
 	goodOfferCalls   []goodOfferCall
 }
 
@@ -28,9 +28,7 @@ type goodOfferCall struct {
 }
 
 func (f *fakeRepo) GetProductsBySearchID(ctx context.Context, searchID int64) ([]domain2.Product, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.productsBySearch[searchID], nil
+	return nil, nil
 }
 
 func (f *fakeRepo) CreateSearch(ctx context.Context, keyword string) (*domain2.Search, error) {
@@ -64,7 +62,9 @@ func (f *fakeRepo) GetActiveProductsBySearchID(ctx context.Context, searchID int
 	return f.GetProductsBySearchID(ctx, searchID)
 }
 func (f *fakeRepo) GetProductsBySearchIDWithStatus(ctx context.Context, searchID int64) ([]database2.ProductWithStatus, error) {
-	return nil, nil
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.productsBySearch[searchID], nil
 }
 func (f *fakeRepo) LinkProductToSearch(ctx context.Context, searchID, productID int64) error {
 	return nil
@@ -256,5 +256,31 @@ func TestNotifyGoodOffers_UnknownKeywordIsSkipped(t *testing.T) {
 
 	if got := requestCount(); got != 0 {
 		t.Fatalf("ntfy requests = %d, want 0 (keyword not in searches)", got)
+	}
+}
+
+func TestNotifyGoodOffers_SkipsAlreadyNotifiedListing(t *testing.T) {
+	notifier, requestCount := countingNtfyServer(t)
+	maxPrice := 500.0
+	search := domain2.Search{ID: 5, Keyword: "nothing ear 2", MaxPrice: &maxPrice}
+
+	// Same eBay listing, re-converted to CZK at a slightly better rate.
+	listing := domain2.Product{ID: 191366, ShopSource: "ebay.com", Price: 325.69, URL: "https://ebay.com/battery"}
+	diffs := map[string][]domain2.ProductDiff{
+		"nothing ear 2": {{Product: listing, DiffType: domain2.DiffTypePriceDown}},
+	}
+
+	stored := listing
+	stored.Price = 326.10
+	repo := &fakeRepo{productsBySearch: map[int64][]database2.ProductWithStatus{
+		5: {{Product: stored, IsActive: true, IsGoodOffer: true}},
+	}}
+	notifyGoodOffers(context.Background(), repo, notifier, []domain2.Search{search}, diffs)
+
+	if got := requestCount(); got != 0 {
+		t.Fatalf("ntfy requests = %d, want 0 for an already-notified listing", got)
+	}
+	if len(repo.goodOfferCalls) != 0 {
+		t.Fatalf("SetGoodOffer calls = %v, want none", repo.goodOfferCalls)
 	}
 }
